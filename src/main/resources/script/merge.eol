@@ -1,0 +1,213 @@
+log.info("====================================================================================");
+log.info(" Schema MODEL");
+log.info("====================================================================================");
+for (sourceEntity in SCHEMA!EntityType.allInstances()) {
+    log.info("Source entity: " + esmUtils.getNamespaceElementFQName(sourceEntity));
+    for (attr in  sourceEntity.attributes) {
+        log.info("    " + attr.name + " Required: " + attr.required + " Type: " + attr.memberType);
+    }
+    for (rel in  sourceEntity.relations) {
+        log.info("    " + rel.name + " Cardinality: " + rel.lower + ".." + rel.upper + " Target: " + rel.target.name + " Type: " + rel.memberType + " Kind: " + rel.relationKind);
+    }
+}
+
+log.info("====================================================================================");
+log.info(" Current Target MODEL");
+log.info("====================================================================================");
+for (targetEntity in TARGET!EntityType.allInstances()) {
+    log.info("- name: " + targetEntity.name);
+    log.info("  features:" );
+    for (attr in  targetEntity.attributes.select(f | f.memberType= MemberType#STORED)) {
+        log.info("      - name: " + attr.name);
+    }
+    for (rel in  targetEntity.relations.select(f | f.memberType= MemberType#STORED)) {
+        log.info("      - name: " + rel.name);
+    }
+}
+
+var entityAdded = new Set();
+
+// First pass, create entities
+for (entity in mergeModel.entities) {
+    log.info("Check Entity: " + entity.name);
+    var entityToCopy = getEntity(entity.name);
+    var targetEntity = null;
+
+    if (isEntityInTarget(entity.name)) {
+//        log.info(" Entity exists");
+    } else {
+        log.info(" Entity does not exists, create");
+        entityAdded.add(entity);
+        targetEntity = new TARGET!EntityType();
+        targetEntity.name = entityToCopy.name;
+        targetEntity.createable = entityToCopy.createable;
+        targetEntity.updateable = entityToCopy.updateable;
+        targetEntity.deleteable = entityToCopy.deleteable;
+        targetEntity.abstract = entityToCopy.abstract;
+        getTargetPackage().elements.add(targetEntity);
+        targetEntity.setId(entityToCopy.getId());
+    }
+}
+
+// Second phase, copy
+for (entity in mergeModel.entities) {
+    var entityToCopy = getEntity(entity.name);
+    var targetEntity = getTargetEntity(entity.name);
+
+    if (entityAdded.contains(entity)) {
+        var mapping = new TARGET!Mapping();
+        mapping.target = targetEntity;
+        targetEntity.mapping = mapping;
+        for (gen in entityToCopy.generalizations) {
+            if (isEntityInTarget(gen.target.name)) {
+                throw "Super type not defined in target: " + gen.target.name;
+            } else {
+                var ref = new TARGET!ClassReference();
+                ref.target = entityToCopy;
+                targetEntity.generalizations.add(ref);
+            }
+        }
+    }
+
+    var featuresAdded = new Set();
+
+    for (feature in entity.features) {
+        log.info("Check feature: " + entity.name + "." + feature.name);
+        if (targetEntity.isFeature(feature.name)) {
+//            log.info("Feature exists");
+        } else {
+            log.info(" Feature does not exists, create");
+            featuresAdded.add(feature);
+            var featureToCopy = entityToCopy.getFeature(feature.name);
+            if (featureToCopy.isUndefined()) {
+              log.info("Feature dos net exists: " + feature.name);
+            }
+            var targetRelation = null;
+
+            if (featureToCopy.isKindOf(SCHEMA!DataMember)) {
+                targetRelation = new TARGET!DataMember();
+                targetEntity.attributes.add(targetRelation);
+                targetRelation.required = featureToCopy.required;
+                targetRelation.memberType = featureToCopy.memberType;
+                targetRelation.dataType = getTargetDataType(featureToCopy.dataType.name);
+                targetRelation.inherited = new TARGET!InheritedDataFeatureReference();
+
+            } else if (featureToCopy.isKindOf(SCHEMA!RelationFeature)) {
+                if (featureToCopy.isKindOf(SCHEMA!OneWayRelationMember)) {
+                    targetRelation = new TARGET!OneWayRelationMember();
+                } else if (featureToCopy.isKindOf(SCHEMA!TwoWayRelationMember)) {
+                    targetRelation = new TARGET!TwoWayRelationMember();
+                }
+                targetEntity.relations.add(targetRelation);
+                targetRelation.createable = featureToCopy.createable;
+                targetRelation.updateable = featureToCopy.updateable;
+                targetRelation.deleteable = featureToCopy.deleteable;
+                targetRelation.targetDefinedCRUD = featureToCopy.targetDefinedCRUD;
+                targetRelation.inherited = new TARGET!InheritedRelationFeatureReference();
+
+            } else {
+                throw "Could not determinate type: " + feature.name;
+            }
+            targetRelation.name = featureToCopy.name;
+
+        }
+    }
+
+    // Check consistency
+    for (feature in entity.features) {
+        if (not targetEntity.isFeature(feature.name)) {
+            throw "Feature: " + feature.name + " does not exists in " + entity.name + " in target entity";
+        }
+        var featureTarget = targetEntity.getFeature(feature.name);
+        if (not entityToCopy.isFeature(feature.name)) {
+            throw "Feature: " + feature.name + " does not exists in " + entity.name + " in source entity";
+        }
+    }
+
+    // Set partners for two way association
+    for (feature in featuresAdded) {
+        var featureTarget = targetEntity.getFeature(feature.name);
+        var featureToCopy = entityToCopy.getFeature(feature.name);
+        if (featureToCopy.isKindOf(SCHEMA!TwoWayRelationMember)) {
+            featureTarget.partner = targetEntity.getFeature(featureToCopy.partner.name);
+        }
+    }
+}
+
+operation getEntity(name : String) : Any {
+    var source = SCHEMA!EntityType.allInstances().select(e | e.name == name).first;
+    if (source.isUndefined) {
+        throw "Entity: " + name + " does not exists in schema";
+    }
+    return source;
+}
+
+operation getTargetEntity(name : String) : Any {
+    var source = TARGET!EntityType.allInstances().select(e | e.name == name).first;
+    if (source.isUndefined) {
+        throw "Entity: " + name + " does not exists in schema";
+    }
+    return source;
+}
+
+operation getTargetDataType(name : String) : Any {
+    var dataType = TARGET!DataType.allInstances().select(e | e.name == name).first;
+    if (dataType.isUndefined) {
+        throw "DataType: " + name + " does not exists in target";
+    }
+    return dataType;
+}
+
+operation isEntityInTarget(name : String) : Boolean {
+    return TARGET!EntityType.allInstances().select(e | e.name == name).first.isDefined();
+}
+
+operation Any getFeature(name : String) : Any {
+    var feature = self.attributes.select(a | a.name == name).first;
+    if (feature.isUndefined()) {
+        feature = self.relations.select(a | a.name == name).first;
+    }
+    if (feature.isUndefined()) {
+        throw "Feature: " + name + " does not exists in " + self.name;
+    }
+    return feature;
+}
+
+operation Any isFeature(name : String) : Boolean {
+    var feature = self.attributes.select(a | a.name == name).first;
+    if (feature.isUndefined()) {
+        feature = self.relations.select(a | a.name == name).first;
+    }
+    return feature.isDefined();
+}
+
+@cached
+operation getTargetPackage() : TARGET!Package {
+    return TARGET!Package.allInstances().select(e | e.name == "entities").first;
+}
+
+
+operation Any setId(id: String) {
+    if (id.isUndefined()) {
+        throw "ID is not defined" + self;
+    }
+    if (self.isUndefined()) {
+        throw "Could not determinate ID of " + self;
+    }
+    var r = self.eResource;
+    if (r.isUndefined()) {
+        throw "Object is not added to resource " + self;
+    }
+    r.setId(self, id);
+}
+
+operation Any getId() : String {
+    if (self.isUndefined()) {
+        throw "Could not determinate ID of " + self;
+    }
+    var r = self.eResource;
+    if (r.isUndefined()) {
+        throw "Object is not added to resource " + self;
+    }
+    return r.getId(self);
+}
