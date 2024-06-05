@@ -47,7 +47,37 @@ for (entity in mergeModel.entities) {
         getTargetPackage().elements.add(targetEntity);
         targetEntity.setId(entityToCopy.getId());
     }
+
+    // Create used enumeration types
+    for (feature in entity.features) {
+        var featureToCopy = entityToCopy.getFeature(feature.name);
+        if (featureToCopy.isKindOf(SCHEMA!DataMember) and featureToCopy.dataType.isKindOf(SCHEMA!EnumerationType)) {
+            var enumType = getEnumeration(featureToCopy.dataType.name);
+            var targetEnumType = null;
+            if (not isEnumTypeInTarget(featureToCopy.dataType.name)) {
+                log.info(" Enumeration does not exists, create");
+                targetEnumType = new TARGET!EnumerationType();
+                targetEnumType.name = featureToCopy.dataType.name;
+                getTargetPackage().elements.add(targetEnumType);
+                targetEnumType.setId(enumType.getId());
+            } else {
+                targetEnumType = getTargetEnumType(featureToCopy.dataType.name);
+            }
+            for (member in enumType.members) {
+                if (not targetEnumType.isEnumMember(member.name)) {
+                    var targetEnumMember = new TARGET!EnumerationMember();
+                    targetEnumMember.name = member.name;
+                    targetEnumMember.ordinal = member.ordinal;
+                    targetEnumType.members.add(targetEnumMember);
+                    targetEnumMember.setId(member.getId());
+                }
+            }
+        }
+    }
 }
+
+
+var featuresAdded = new Set();
 
 // Second phase, copy
 for (entity in mergeModel.entities) {
@@ -69,18 +99,16 @@ for (entity in mergeModel.entities) {
         }
     }
 
-    var featuresAdded = new Set();
-
     for (feature in entity.features) {
         log.info("Check feature: " + entity.name + "." + feature.name);
         if (targetEntity.isFeature(feature.name)) {
 //            log.info("Feature exists");
         } else {
             log.info(" Feature does not exists, create");
-            featuresAdded.add(feature);
             var featureToCopy = entityToCopy.getFeature(feature.name);
+            featuresAdded.add(featureToCopy);
             if (featureToCopy.isUndefined()) {
-              log.info("Feature dos net exists: " + feature.name);
+               log.info("Feature dos net exists: " + feature.name);
             }
             var targetRelation = null;
 
@@ -98,18 +126,22 @@ for (entity in mergeModel.entities) {
                 } else if (featureToCopy.isKindOf(SCHEMA!TwoWayRelationMember)) {
                     targetRelation = new TARGET!TwoWayRelationMember();
                 }
+                if (not isEntityInTarget(featureToCopy.target.name)) {
+                    throw "Relation target: " + featureToCopy.target.name;
+                }
                 targetEntity.relations.add(targetRelation);
                 targetRelation.createable = featureToCopy.createable;
                 targetRelation.updateable = featureToCopy.updateable;
                 targetRelation.deleteable = featureToCopy.deleteable;
                 targetRelation.targetDefinedCRUD = featureToCopy.targetDefinedCRUD;
                 targetRelation.inherited = new TARGET!InheritedRelationFeatureReference();
-
+                targetRelation.target = getTargetEntity(featureToCopy.target.name);
+                targetRelation.lower = featureToCopy.lower;
+                targetRelation.upper = featureToCopy.upper;
             } else {
                 throw "Could not determinate type: " + feature.name;
             }
             targetRelation.name = featureToCopy.name;
-
         }
     }
 
@@ -123,28 +155,39 @@ for (entity in mergeModel.entities) {
             throw "Feature: " + feature.name + " does not exists in " + entity.name + " in source entity";
         }
     }
+}
 
-    // Set partners for two way association
-    for (feature in featuresAdded) {
-        var featureTarget = targetEntity.getFeature(feature.name);
-        var featureToCopy = entityToCopy.getFeature(feature.name);
-        if (featureToCopy.isKindOf(SCHEMA!TwoWayRelationMember)) {
-            featureTarget.partner = targetEntity.getFeature(featureToCopy.partner.name);
-        }
+// Third phase, search association pairs
+// Set partners for two way association
+for (feature in featuresAdded) {
+    log.info(" FFFFF: " + feature);
+    var featureTarget = getTargetEntity(feature.eContainer().name).getFeature(feature.name);
+    // var featureToCopy = entityToCopy.getFeature(feature.name);
+    if (feature.isKindOf(SCHEMA!TwoWayRelationMember)) {
+        var partnerTargetEntity = getTargetEntity(feature.target.name);
+        featureTarget.partner = partnerTargetEntity.getFeature(feature.partner.name);
     }
 }
 
 operation getEntity(name : String) : Any {
     var source = SCHEMA!EntityType.allInstances().select(e | e.name == name).first;
-    if (source.isUndefined) {
+    if (source.isUndefined()) {
         throw "Entity: " + name + " does not exists in schema";
+    }
+    return source;
+}
+
+operation getEnumeration(name : String) : Any {
+    var source = SCHEMA!EnumerationType.allInstances().select(e | e.name == name).first;
+    if (source.isUndefined()) {
+        throw "Enumeration: " + name + " does not exists in schema";
     }
     return source;
 }
 
 operation getTargetEntity(name : String) : Any {
     var source = TARGET!EntityType.allInstances().select(e | e.name == name).first;
-    if (source.isUndefined) {
+    if (source.isUndefined()) {
         throw "Entity: " + name + " does not exists in schema";
     }
     return source;
@@ -152,10 +195,26 @@ operation getTargetEntity(name : String) : Any {
 
 operation getTargetDataType(name : String) : Any {
     var dataType = TARGET!DataType.allInstances().select(e | e.name == name).first;
-    if (dataType.isUndefined) {
+    if (dataType.isUndefined()) {
         throw "DataType: " + name + " does not exists in target";
     }
     return dataType;
+}
+
+operation isEnumTypeInTarget(name : String) : Boolean {
+    return TARGET!EnumerationType.allInstances().select(e | e.name == name).first.isDefined();
+}
+
+operation getTargetEnumType(name : String) : Any {
+    var dataType = TARGET!EnumerationType.allInstances().select(e | e.name == name).first;
+    if (dataType.isUndefined()) {
+        throw "EnumerationType: " + name + " does not exists in target";
+    }
+    return dataType;
+}
+
+operation Any isEnumMember(name : String) : Boolean {
+    return self.members.select(e | e.name == name).first.isDefined();
 }
 
 operation isEntityInTarget(name : String) : Boolean {
