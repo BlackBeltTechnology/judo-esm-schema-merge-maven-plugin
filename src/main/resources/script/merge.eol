@@ -127,7 +127,7 @@ for (entity in mergeModel.entities) {
                     targetRelation = new TARGET!TwoWayRelationMember();
                 }
                 if (not isEntityInTarget(featureToCopy.target.name)) {
-                    throw "Relation target: " + featureToCopy.target.name;
+                    throw "Relation target entity not found: " + featureToCopy.target.name;
                 }
                 targetEntity.relations.add(targetRelation);
                 targetRelation.createable = featureToCopy.createable;
@@ -160,9 +160,7 @@ for (entity in mergeModel.entities) {
 // Third phase, search association pairs
 // Set partners for two way association
 for (feature in featuresAdded) {
-    log.info(" FFFFF: " + feature);
     var featureTarget = getTargetEntity(feature.eContainer().name).getFeature(feature.name);
-    // var featureToCopy = entityToCopy.getFeature(feature.name);
     if (feature.isKindOf(SCHEMA!TwoWayRelationMember)) {
         var partnerTargetEntity = getTargetEntity(feature.target.name);
         featureTarget.partner = partnerTargetEntity.getFeature(feature.partner.name);
