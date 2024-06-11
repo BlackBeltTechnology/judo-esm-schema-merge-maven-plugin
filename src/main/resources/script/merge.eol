@@ -35,6 +35,11 @@ for (entity in mergeModel.entities) {
 
     if (isEntityInTarget(entity.name)) {
 //        log.info(" Entity exists");
+        var targetEntity = getTargetEntity(entity.name);
+        if (targetEntity.getId() != entityToCopy.getId()) {
+            log.info("Change id: " + targetEntity.getId() + " to: " + entityToCopy.getId());
+            targetEntity.setId(entityToCopy.getId());
+        }
     } else {
         log.info(" Entity does not exists, create");
         entityAdded.add(entity);
@@ -62,6 +67,11 @@ for (entity in mergeModel.entities) {
                 targetEnumType.setId(enumType.getId());
             } else {
                 targetEnumType = getTargetEnumType(featureToCopy.dataType.name);
+                if (targetEnumType.getId() != enumType.getId()) {
+                    log.info("Change id: " + targetEnumType.getId() + " to: " + enumType.getId());
+                    targetEnumType.setId(enumType.getId());
+                }
+
             }
             for (member in enumType.members) {
                 if (not targetEnumType.isEnumMember(member.name)) {
@@ -70,6 +80,12 @@ for (entity in mergeModel.entities) {
                     targetEnumMember.ordinal = member.ordinal;
                     targetEnumType.members.add(targetEnumMember);
                     targetEnumMember.setId(member.getId());
+                } else {
+                    var targetEnumMember = enumType.getTargetEnumMember(member.name);
+                    if (targetEnumMember.getId() != member.getId()) {
+                        log.info("Change id: " + targetEnumMember.getId() + " to: " + member.getId());
+                        targetEnumMember.setId(member.getId());
+                    }
                 }
             }
         }
@@ -103,6 +119,12 @@ for (entity in mergeModel.entities) {
         log.info("Check feature: " + entity.name + "." + feature.name);
         if (targetEntity.isFeature(feature.name)) {
 //            log.info("Feature exists");
+            var featureToCopy = entityToCopy.getFeature(feature.name);
+            var targetFeature = targetEntity.getFeature(feature.name);
+            if (featureToCopy.getId() != targetFeature.getId()) {
+                log.info("Change id: " + targetFeature.getId() + " to: " + featureToCopy.getId());
+                targetFeature.setId(featureToCopy.getId());
+            }
         } else {
             log.info(" Feature does not exists, create");
             var featureToCopy = entityToCopy.getFeature(feature.name);
@@ -214,6 +236,12 @@ operation getTargetEnumType(name : String) : Any {
 operation Any isEnumMember(name : String) : Boolean {
     return self.members.select(e | e.name == name).first.isDefined();
 }
+
+
+operation Any getTargetEnumMember(name : String) : TARGET!EnumerationMember {
+    return self.members.select(e | e.name == name).first;
+}
+
 
 operation isEntityInTarget(name : String) : Boolean {
     return TARGET!EntityType.allInstances().select(e | e.name == name).first.isDefined();
