@@ -176,6 +176,33 @@ for (entity in mergeModel.entities) {
         if (not entityToCopy.isFeature(feature.name)) {
             throw "Feature: " + feature.name + " does not exists in " + entity.name + " in source entity";
         }
+        var featureToCopy = entityToCopy.getFeature(feature.name);
+        if (featureTarget.eClass() != featureToCopy.eClass()) {
+            throw "Feature type mismatch: " + featureToCopy.name + " in " + entity.name;
+        }
+        if (feature.isKindOf(SCHEMA!RelationFeature)) {
+            if (featureTarget.relationKind != featureToCopy.relationKind) {
+                featureTarget.relationKind = featureToCopy.relationKind;
+            }
+            if (featureTarget.memberType != featureToCopy.memberType) {
+                featureTarget.memberType = featureToCopy.memberType;
+            }
+            if (featureTarget.rangeType != featureToCopy.rangeType) {
+                featureTarget.rangeType = featureToCopy.rangeType;
+            }
+            if (featureTarget.getterExpression != featureToCopy.getterExpression) {
+                featureTarget.getterExpression = featureToCopy.getterExpression;
+            }
+            if (featureTarget.createable != featureToCopy.createable) {
+                featureTarget.createable = featureToCopy.createable;
+            }
+            if (featureTarget.updateable != featureToCopy.updateable) {
+                featureTarget.updateable = featureToCopy.updateable;
+            }
+            if (featureTarget.abstract != featureToCopy.abstract) {
+                featureTarget.abstract = featureToCopy.abstract;
+            }
+        }
     }
 }
 
