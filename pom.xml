@@ -49,7 +49,7 @@
 
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <epsilon-runtime-version>1.5.1.20240414_020123_4ed0f7e3_develop</epsilon-runtime-version>
-        <judo-meta-esm-version>1.2.0.20240622_041233_1d7be7bc_develop</judo-meta-esm-version>
+        <judo-meta-esm-version>1.2.0.20240708_083053_b0e97fbf_develop</judo-meta-esm-version>
 
         
         <deployOnly>false</deployOnly>
