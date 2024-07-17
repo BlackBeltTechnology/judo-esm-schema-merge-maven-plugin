@@ -155,7 +155,6 @@ for (entity in mergeModel.entities) {
                 targetRelation.createable = featureToCopy.createable;
                 targetRelation.updateable = featureToCopy.updateable;
                 targetRelation.deleteable = featureToCopy.deleteable;
-                targetRelation.targetDefinedCRUD = featureToCopy.targetDefinedCRUD;
                 targetRelation.inherited = new TARGET!InheritedRelationFeatureReference();
                 targetRelation.target = getTargetEntity(featureToCopy.target.name);
                 targetRelation.lower = featureToCopy.lower;
