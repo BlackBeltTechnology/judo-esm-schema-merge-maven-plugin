@@ -132,16 +132,18 @@ for (entity in mergeModel.entities) {
             if (featureToCopy.isUndefined()) {
                log.info("Feature dos net exists: " + feature.name);
             }
-            var targetRelation = null;
 
+            var targetRelation = null;
             if (featureToCopy.isKindOf(SCHEMA!DataMember)) {
                 targetRelation = new TARGET!DataMember();
                 targetEntity.attributes.add(targetRelation);
                 targetRelation.required = featureToCopy.required;
                 targetRelation.memberType = featureToCopy.memberType;
+                targetRelation.defaultExpression = featureToCopy.defaultExpression;
+                targetRelation.getterExpression = featureToCopy.getterExpression;
+                targetRelation.identifier = featureToCopy.identifier;
                 targetRelation.dataType = getTargetDataType(featureToCopy.dataType.name);
                 targetRelation.inherited = new TARGET!InheritedDataFeatureReference();
-
             } else if (featureToCopy.isKindOf(SCHEMA!RelationFeature)) {
                 if (featureToCopy.isKindOf(SCHEMA!OneWayRelationMember)) {
                     targetRelation = new TARGET!OneWayRelationMember();
@@ -159,6 +161,13 @@ for (entity in mergeModel.entities) {
                 targetRelation.target = getTargetEntity(featureToCopy.target.name);
                 targetRelation.lower = featureToCopy.lower;
                 targetRelation.upper = featureToCopy.upper;
+                targetRelation.relationKind = featureToCopy.relationKind;
+                targetRelation.memberType = featureToCopy.memberType;
+                targetRelation.reverseCascadeDelete = featureToCopy.reverseCascadeDelete;
+                targetRelation.defaultExpression = featureToCopy.defaultExpression;
+                targetRelation.getterExpression = featureToCopy.getterExpression;
+                targetRelation.rangeExpression = featureToCopy.rangeExpression;
+                targetRelation.rangeType = featureToCopy.rangeType;
             } else {
                 throw "Could not determinate type: " + feature.name;
             }
