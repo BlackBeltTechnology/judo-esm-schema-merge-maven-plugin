@@ -172,6 +172,7 @@ for (entity in mergeModel.entities) {
                 throw "Could not determinate type: " + feature.name;
             }
             targetRelation.name = featureToCopy.name;
+            targetRelation.setId(featureToCopy.getId());
         }
     }
 
