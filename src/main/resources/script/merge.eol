@@ -133,46 +133,46 @@ for (entity in mergeModel.entities) {
                log.info("Feature dos net exists: " + feature.name);
             }
 
-            var targetRelation = null;
+            var targetFeature = null;
             if (featureToCopy.isKindOf(SCHEMA!DataMember)) {
-                targetRelation = new TARGET!DataMember();
-                targetEntity.attributes.add(targetRelation);
-                targetRelation.required = featureToCopy.required;
-                targetRelation.memberType = featureToCopy.memberType;
-                targetRelation.defaultExpression = featureToCopy.defaultExpression;
-                targetRelation.getterExpression = featureToCopy.getterExpression;
-                targetRelation.identifier = featureToCopy.identifier;
-                targetRelation.dataType = getTargetDataType(featureToCopy.dataType.name);
-                targetRelation.inherited = new TARGET!InheritedDataFeatureReference();
+                targetFeature = new TARGET!DataMember();
+                targetEntity.attributes.add(targetFeature);
+                targetFeature.required = featureToCopy.required;
+                targetFeature.memberType = featureToCopy.memberType;
+                targetFeature.defaultExpression = featureToCopy.defaultExpression;
+                targetFeature.getterExpression = featureToCopy.getterExpression;
+                targetFeature.identifier = featureToCopy.identifier;
+                targetFeature.dataType = getTargetDataType(featureToCopy.dataType.name);
+                targetFeature.inherited = new TARGET!InheritedDataFeatureReference();
             } else if (featureToCopy.isKindOf(SCHEMA!RelationFeature)) {
                 if (featureToCopy.isKindOf(SCHEMA!OneWayRelationMember)) {
-                    targetRelation = new TARGET!OneWayRelationMember();
+                    targetFeature = new TARGET!OneWayRelationMember();
                 } else if (featureToCopy.isKindOf(SCHEMA!TwoWayRelationMember)) {
-                    targetRelation = new TARGET!TwoWayRelationMember();
+                    targetFeature = new TARGET!TwoWayRelationMember();
                 }
                 if (not isEntityInTarget(featureToCopy.target.name)) {
                     throw "Relation target entity not found: " + featureToCopy.target.name;
                 }
-                targetEntity.relations.add(targetRelation);
-                targetRelation.createable = featureToCopy.createable;
-                targetRelation.updateable = featureToCopy.updateable;
-                targetRelation.deleteable = featureToCopy.deleteable;
-                targetRelation.inherited = new TARGET!InheritedRelationFeatureReference();
-                targetRelation.target = getTargetEntity(featureToCopy.target.name);
-                targetRelation.lower = featureToCopy.lower;
-                targetRelation.upper = featureToCopy.upper;
-                targetRelation.relationKind = featureToCopy.relationKind;
-                targetRelation.memberType = featureToCopy.memberType;
-                targetRelation.reverseCascadeDelete = featureToCopy.reverseCascadeDelete;
-                targetRelation.defaultExpression = featureToCopy.defaultExpression;
-                targetRelation.getterExpression = featureToCopy.getterExpression;
-                targetRelation.rangeExpression = featureToCopy.rangeExpression;
-                targetRelation.rangeType = featureToCopy.rangeType;
+                targetEntity.relations.add(targetFeature);
+                targetFeature.createable = featureToCopy.createable;
+                targetFeature.updateable = featureToCopy.updateable;
+                targetFeature.deleteable = featureToCopy.deleteable;
+                targetFeature.inherited = new TARGET!InheritedRelationFeatureReference();
+                targetFeature.target = getTargetEntity(featureToCopy.target.name);
+                targetFeature.lower = featureToCopy.lower;
+                targetFeature.upper = featureToCopy.upper;
+                targetFeature.relationKind = featureToCopy.relationKind;
+                targetFeature.memberType = featureToCopy.memberType;
+                targetFeature.reverseCascadeDelete = featureToCopy.reverseCascadeDelete;
+                targetFeature.defaultExpression = featureToCopy.defaultExpression;
+                targetFeature.getterExpression = featureToCopy.getterExpression;
+                targetFeature.rangeExpression = featureToCopy.rangeExpression;
+                targetFeature.rangeType = featureToCopy.rangeType;
             } else {
                 throw "Could not determinate type: " + feature.name;
             }
-            targetRelation.name = featureToCopy.name;
-            targetRelation.setId(featureToCopy.getId());
+            targetFeature.name = featureToCopy.name;
+            targetFeature.setId(featureToCopy.getId());
         }
     }
 
