@@ -41,7 +41,7 @@ for (entity in mergeModel.entities) {
             targetEntity.setId(entityToCopy.getId());
         }
     } else {
-        log.info(" Entity does not exists, create");
+        log.info(" Entity does not exist, create");
         entityAdded.add(entity);
         targetEntity = new TARGET!EntityType();
         targetEntity.name = entityToCopy.name;
@@ -60,7 +60,7 @@ for (entity in mergeModel.entities) {
             var enumType = getEnumeration(featureToCopy.dataType.name);
             var targetEnumType = null;
             if (not isEnumTypeInTarget(featureToCopy.dataType.name)) {
-                log.info(" Enumeration does not exists, create");
+                log.info(" Enumeration does not exist, create");
                 targetEnumType = new TARGET!EnumerationType();
                 targetEnumType.name = featureToCopy.dataType.name;
                 getTargetPackage().elements.add(targetEnumType);
@@ -126,7 +126,7 @@ for (entity in mergeModel.entities) {
                 targetFeature.setId(featureToCopy.getId());
             }
         } else {
-            log.info(" Feature does not exists, create");
+            log.info(" Feature does not exist, create");
             var featureToCopy = entityToCopy.getFeature(feature.name);
             featuresAdded.add(featureToCopy);
             if (featureToCopy.isUndefined()) {
@@ -165,9 +165,11 @@ for (entity in mergeModel.entities) {
                 targetFeature.memberType = featureToCopy.memberType;
                 targetFeature.reverseCascadeDelete = featureToCopy.reverseCascadeDelete;
                 targetFeature.defaultExpression = featureToCopy.defaultExpression;
-                targetFeature.getterExpression = featureToCopy.getterExpression;
                 targetFeature.rangeExpression = featureToCopy.rangeExpression;
                 targetFeature.rangeType = featureToCopy.rangeType;
+                if (featureToCopy.isKindOf(SCHEMA!OneWayRelationMember)) {
+                    targetFeature.getterExpression = featureToCopy.getterExpression;
+                }
             } else {
                 throw "Could not determinate type: " + feature.name;
             }
@@ -179,11 +181,11 @@ for (entity in mergeModel.entities) {
     // Check consistency
     for (feature in entity.features) {
         if (not targetEntity.isFeature(feature.name)) {
-            throw "Feature: " + feature.name + " does not exists in " + entity.name + " in target entity";
+            throw "Feature: " + feature.name + " does not exist in " + entity.name + " in target entity";
         }
         var featureTarget = targetEntity.getFeature(feature.name);
         if (not entityToCopy.isFeature(feature.name)) {
-            throw "Feature: " + feature.name + " does not exists in " + entity.name + " in source entity";
+            throw "Feature: " + feature.name + " does not exist in " + entity.name + " in source entity";
         }
         var featureToCopy = entityToCopy.getFeature(feature.name);
         if (featureTarget.eClass() != featureToCopy.eClass()) {
@@ -228,7 +230,7 @@ for (feature in featuresAdded) {
 operation getEntity(name : String) : Any {
     var source = SCHEMA!EntityType.allInstances().select(e | e.name == name).first;
     if (source.isUndefined()) {
-        throw "Entity: " + name + " does not exists in schema";
+        throw "Entity: " + name + " does not exist in schema";
     }
     return source;
 }
@@ -236,7 +238,7 @@ operation getEntity(name : String) : Any {
 operation getEnumeration(name : String) : Any {
     var source = SCHEMA!EnumerationType.allInstances().select(e | e.name == name).first;
     if (source.isUndefined()) {
-        throw "Enumeration: " + name + " does not exists in schema";
+        throw "Enumeration: " + name + " does not exist in schema";
     }
     return source;
 }
@@ -244,7 +246,7 @@ operation getEnumeration(name : String) : Any {
 operation getTargetEntity(name : String) : Any {
     var source = TARGET!EntityType.allInstances().select(e | e.name == name).first;
     if (source.isUndefined()) {
-        throw "Entity: " + name + " does not exists in schema";
+        throw "Entity: " + name + " does not exist in schema";
     }
     return source;
 }
@@ -252,7 +254,7 @@ operation getTargetEntity(name : String) : Any {
 operation getTargetDataType(name : String) : Any {
     var dataType = TARGET!DataType.allInstances().select(e | e.name == name).first;
     if (dataType.isUndefined()) {
-        throw "DataType: " + name + " does not exists in target";
+        throw "DataType: " + name + " does not exist in target";
     }
     return dataType;
 }
@@ -264,7 +266,7 @@ operation isEnumTypeInTarget(name : String) : Boolean {
 operation getTargetEnumType(name : String) : Any {
     var dataType = TARGET!EnumerationType.allInstances().select(e | e.name == name).first;
     if (dataType.isUndefined()) {
-        throw "EnumerationType: " + name + " does not exists in target";
+        throw "EnumerationType: " + name + " does not exist in target";
     }
     return dataType;
 }
@@ -289,7 +291,7 @@ operation Any getFeature(name : String) : Any {
         feature = self.relations.select(a | a.name == name).first;
     }
     if (feature.isUndefined()) {
-        throw "Feature: " + name + " does not exists in " + self.name;
+        throw "Feature: " + name + " does not exist in " + self.name;
     }
     return feature;
 }
