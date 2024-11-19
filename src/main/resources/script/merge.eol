@@ -10,6 +10,7 @@ for (sourceEntity in SCHEMA!EntityType.allInstances()) {
         log.info("    " + rel.name + " Cardinality: " + rel.lower + ".." + rel.upper + " Target: " + rel.target.name + " Type: " + rel.memberType + " Kind: " + rel.relationKind);
     }
 }
+log.info("====================================================================================");
 
 log.info("====================================================================================");
 log.info(" Current Target MODEL");
@@ -24,6 +25,22 @@ for (targetEntity in TARGET!EntityType.allInstances()) {
         log.info("      - name: " + rel.name);
     }
 }
+log.info("====================================================================================");
+
+log.info("====================================================================================");
+log.info(" Current Sorted Target MODEL");
+log.info("====================================================================================");
+for (targetEntity in TARGET!EntityType.allInstances().sortBy(e | e.name)) {
+    log.info("- name: " + targetEntity.name);
+    log.info("  features:" );
+    for (attr in  targetEntity.attributes.select(f | f.memberType= MemberType#STORED).sortBy(e | e.name)) {
+        log.info("      - name: " + attr.name);
+    }
+    for (rel in  targetEntity.relations.select(f | f.memberType= MemberType#STORED).sortBy(e | e.name)) {
+        log.info("      - name: " + rel.name);
+    }
+}
+log.info("====================================================================================");
 
 var entityAdded = new Set();
 
