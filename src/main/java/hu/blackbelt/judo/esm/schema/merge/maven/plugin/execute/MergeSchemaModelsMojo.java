@@ -94,6 +94,7 @@ public class MergeSchemaModelsMojo extends AbstractEpsilonMojo {
                     .log(log)
                     .name("SCHEMA")
                     .resource(schemaModel.getResource())
+                    .useCache(true)
                     .build();
 
             WrappedEmfModelContext targetModelContext = wrappedEmfModelContextBuilder()
@@ -120,10 +121,6 @@ public class MergeSchemaModelsMojo extends AbstractEpsilonMojo {
 
             // run the model / metadata loading
             executionContext.load();
-
-            // Use cache
-            ((EmfModel) executionContext.getProjectModelRepository()
-                    .getModelByName(schemaModelContext.getName())).setCachingEnabled(true);
 
             URI scriptUri = calculateEsm2PsmTransformationScriptURI();
 
