@@ -39,6 +39,11 @@ Key facts:
 
 - [src/main/resources/script/merge.eol](src/main/resources/script/merge.eol): Core EOL merge script — entity creation, feature copying, and relation partner wiring
 
+## Depends on
+
+- [judo-meta-esm](../../models/judo-meta-esm): models/judo-meta-esm
+- [epsilon-runtime](../epsilon-runtime): tools/epsilon-runtime
+
 ## Optional
 
 - [pom.xml](pom.xml): Maven build configuration and dependency management
