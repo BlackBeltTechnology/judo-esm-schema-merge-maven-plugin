@@ -41,8 +41,8 @@ Key facts:
 
 ## Depends on
 
-- [judo-meta-esm](../../models/judo-meta-esm): models/judo-meta-esm
-- [epsilon-runtime](../epsilon-runtime): tools/epsilon-runtime
+- [judo-meta-esm](../../models/judo-meta-esm): ESM metamodel — business entities, operations, access points, and UI structures
+- [epsilon-runtime](../epsilon-runtime): Eclipse Epsilon runtime for Maven and OSGi environments
 
 ## Optional
 
