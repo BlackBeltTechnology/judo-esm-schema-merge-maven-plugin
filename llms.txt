@@ -1,0 +1,52 @@
+# JUDO ESM Schema Merge Maven Plugin
+
+> A Maven plugin that merges Editor Specific Model (ESM) entity definitions across split schema/module architectures in the JUDO framework, copying entities, features, and enumerations from a source model into a target model based on a YAML merge descriptor.
+
+Key facts:
+- Java 21, single-module Maven plugin (`maven-plugin` packaging)
+- Build with Maven Wrapper (`./mvnw clean install`), CI-friendly versioning via `${revision}` and flatten-maven-plugin
+- Core merge logic written in Epsilon Object Language (EOL), not Java
+- Uses Eclipse EMF for model loading/saving, Jackson for YAML parsing, Lombok for POJOs
+- Three-phase merge: entity creation, feature copying, two-way relation partner wiring
+- Additive only — never removes existing elements from the target model
+- Single goal `merge-schema` bound to `generate-resources` phase
+- License: Eclipse Public License 2.0 (EPL-2.0)
+
+## Docs
+
+- [README.md](README.md): Project overview, usage examples, architecture diagrams, and merge descriptor format
+- [AGENTS.md](AGENTS.md): Comprehensive developer guide with directory structure, build commands, and technology stack
+- [CONTRIBUTING.md](CONTRIBUTING.md): Development setup, code structure, and submission guidelines
+- [.github/CIFLOW.md](.github/CIFLOW.md): CI/CD pipeline, branching strategy, and version numbering
+
+## Source — Plugin Layer
+
+- [src/main/java/.../execute/MergeSchemaModelsMojo.java](src/main/java/hu/blackbelt/judo/esm/schema/merge/maven/plugin/execute/MergeSchemaModelsMojo.java): Main Mojo — orchestrates model loading, YAML parsing, EOL execution, and model saving
+- [src/main/java/.../execute/AbstractEpsilonMojo.java](src/main/java/hu/blackbelt/judo/esm/schema/merge/maven/plugin/execute/AbstractEpsilonMojo.java): Base Mojo with Maven component injection (project, repository system, session)
+
+## Source — Model Layer
+
+- [src/main/java/.../execute/model/MergeModel.java](src/main/java/hu/blackbelt/judo/esm/schema/merge/maven/plugin/execute/model/MergeModel.java): YAML merge descriptor root POJO with static `loadYamlURL()` factory method
+- [src/main/java/.../execute/model/Entity.java](src/main/java/hu/blackbelt/judo/esm/schema/merge/maven/plugin/execute/model/Entity.java): Entity definition in merge descriptor (name + features collection)
+- [src/main/java/.../execute/model/Feature.java](src/main/java/hu/blackbelt/judo/esm/schema/merge/maven/plugin/execute/model/Feature.java): Feature definition in merge descriptor (name only)
+
+## Source — Infrastructure Layer
+
+- [src/main/java/.../plugin/MavenLog.java](src/main/java/hu/blackbelt/judo/esm/schema/merge/maven/plugin/MavenLog.java): SLF4J Logger adapter delegating to Maven's Log API for Epsilon runtime
+- [src/main/java/.../plugin/MavenURIHandler.java](src/main/java/hu/blackbelt/judo/esm/schema/merge/maven/plugin/MavenURIHandler.java): EMF URI handler resolving `mvn://` URIs to Maven artifacts via Eclipse Aether
+
+## Source — Transformation
+
+- [src/main/resources/script/merge.eol](src/main/resources/script/merge.eol): Core EOL merge script — entity creation, feature copying, and relation partner wiring
+
+## Depends on
+
+- [judo-meta-esm](../../models/judo-meta-esm): ESM metamodel — business entities, operations, access points, and UI structures
+- [epsilon-runtime](../epsilon-runtime): Eclipse Epsilon runtime for Maven and OSGi environments
+
+## Optional
+
+- [pom.xml](pom.xml): Maven build configuration and dependency management
+- [.github/workflows/](https://github.com/BlackBeltTechnology/judo-esm-schema-merge-maven-plugin/tree/develop/.github/workflows): CI/CD workflows
+- [logback-test.xml](logback-test.xml): Test logging configuration
+- [src/main/resources/META-INF/m2e/lifecycle-mapping-metadata.xml](src/main/resources/META-INF/m2e/lifecycle-mapping-metadata.xml): Eclipse M2E lifecycle mapping
