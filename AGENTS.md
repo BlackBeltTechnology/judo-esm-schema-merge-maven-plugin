@@ -1,110 +1,93 @@
-# JUDO ESM Schema Merge Maven Plugin - Project Documentation
+# judo-esm-schema-merge-maven-plugin — module agent doctrine
 
-## Project Overview
+## Module purpose
 
+JUDO models are authored split: a reusable **schema** ESM model (shared entity
+definitions, e.g. a common `Person`/`Address` library) lives in one artifact,
+while an application's own **target** ESM model lives in another — and ESM has
+no import mechanism, so the target model cannot reference the schema model's
+`EntityType`s at runtime. This plugin closes that gap at build time: its single
+goal `merge-schema` reads a YAML merge descriptor that names which entities,
+which of their features (attributes and relations), and the enumerations they
+depend on are wanted, then physically copies those elements out of the schema
+model into the target model and rewrites the target `.esm` file in place, so
+downstream ESM→PSM→ASM generation sees one self-contained model.
 
-**Repository:** BlackBeltTechnology/judo-esm-schema-merge-maven-plugin
-**License:** Eclipse Public License 2.0 (EPL-2.0)
-**Java Version:** 21
-**Build System:** Maven with Maven Wrapper (`mvnw`), flatten-maven-plugin for CI-friendly versioning
+The merge is **additive and validating only** — it creates missing entities
+(synchronising EMF ids), copies missing features while checking that an
+already-present feature's type/cardinality matches the schema, and re-wires
+two-way relation partners. It never deletes an entity, feature, or enumeration
+from the target. That makes it safe to re-run on an already-merged model, which
+is what binding it to `generate-resources` (before any model transformation
+reads the file) relies on.
 
-1. A Maven plugin that merges ESM (Entity Service Model) entity definitions across split schema/module architectures in the JUDO framework
-2. Copies entities, features (attributes and relations), and enumerations from a source schema model into a target model based on a YAML merge descriptor
-3. Uses Eclipse EMF for model loading/saving and Epsilon Object Language (EOL) for the actual transformation logic
-4. Only adds elements and validates consistency — never removes existing elements from the target model
-5. Provides a single Maven goal `merge-schema` bound to the `generate-resources` lifecycle phase
+Artifact: `hu.blackbelt.judo:judo-esm-schema-merge-maven-plugin`, packaging
+`maven-plugin`, version `${revision}` (default `1.0.0-SNAPSHOT`), Java 21.
+Upstream repo `BlackBeltTechnology/judo-esm-schema-merge-maven-plugin`.
 
-## Code Instructions
+The transformation itself is **not Java** — it is an Epsilon Object Language
+script, `src/main/resources/script/merge.eol`, executed by the Epsilon runtime.
+The Java code is only the Maven/EMF host: it loads the two ESM models, binds
+them into the EOL scope as the models `SCHEMA` and `TARGET`, injects `esmUtils`
+and the parsed `mergeModel`, runs the script, and saves. **Changing merge
+behaviour means editing the EOL script, not the Mojo.**
 
-1. First think through the problem, read the codebase for relevant files.
-2. Before you make any major changes, check in with me and I will verify the plan.
-3. Please every step of the way just give me a high level explanation of what changes you made.
-4. Make every task and code change you do as simple as possible. We want to avoid making any massive or complex changes. Every change should impact as little code as possible. Everything is about simplicity.
-5. Maintain a documentation file that describes how the architecture of the app works inside and out.
-6. Never speculate about code you have not opened. If the user references a specific file, you MUST read the file before answering. Make sure to investigate and read relevant files BEFORE answering questions about the codebase. Never make any claims about code before investigating unless you are certain of the correct answer - give grounded and hallucination-free answers.
-7. For implementation use TDD (Test-Driven Development): write or update tests first to define the expected behaviour, verify they fail, then write the minimal implementation to make them pass.
-8. Use DRY (Don't Repeat Yourself): extract reusable logic into separate classes, utilities, or components. If the same pattern appears in multiple places, refactor it into a shared helper.
+## Reactor map
 
-## Directory Structure
+`pom.xml` declares **no `<modules>`** — this is a single-module (non-aggregator)
+`maven-plugin` reactor. Nothing to descend into; the POM's whole job is to
+compile the Mojo, generate the plugin descriptor, and ship the EOL script as a
+resource.
 
-```
-judo-esm-schema-merge-maven-plugin/
-├── pom.xml                          # Single-module Maven plugin project
-├── mvnw / mvnw.cmd                  # Maven wrapper scripts
-├── logback-test.xml                 # Test logging configuration
-├── src/
-│   └── main/
-│       ├── java/.../plugin/
-│       │   ├── MavenLog.java        # SLF4J Logger adapter for Maven logging
-│       │   ├── MavenURIHandler.java  # EMF URI handler for mvn:// scheme
-│       │   └── execute/
-│       │       ├── AbstractEpsilonMojo.java    # Base Mojo with Maven component injection
-│       │       ├── MergeSchemaModelsMojo.java   # Main plugin goal implementation
-│       │       └── model/
-│       │           ├── MergeModel.java  # YAML merge descriptor root model
-│       │           ├── Entity.java      # Entity definition in merge descriptor
-│       │           └── Feature.java     # Feature definition in merge descriptor
-│       └── resources/
-│           ├── script/merge.eol         # Epsilon EOL merge transformation script
-│           └── META-INF/m2e/            # Eclipse M2E lifecycle mapping
-├── .github/                             # CI workflows and issue templates
-├── .vscode/                             # VS Code settings
-└── .zed/                                # Zed editor settings
-```
+<modules>
+  (none — single-module maven-plugin reactor)
+</modules>
 
-## Core Modules
+What this POM contributes beyond a plain jar build:
 
-This is a single-module project (no sub-modules). The codebase is organized into these functional layers:
+- `maven-plugin-plugin` 3.8.2 with `<extensions>true</extensions>` — executions
+  `descriptor` (writes `META-INF/maven/plugin.xml` from the `@Mojo`/`@Parameter`
+  annotations) and `helpmojo` (generates the `help` goal).
+  `skipErrorNoDescriptorsFound=true`.
+- `flatten-maven-plugin` 1.6.0 at `process-resources`, `resolveCiFriendliesOnly`
+  — resolves `${revision}` into the deployed POM; `clean` at the `clean` phase.
+- `lombok-maven-plugin` `delombok` at `generate-sources` into `target/delombok`,
+  which is what `maven-javadoc-plugin` uses as its `sourcepath` (POJOs are
+  Lombok-generated, so raw sources would javadoc empty). `doclint` is `none`
+  and javadoc `failOnError=false`.
+- `build-helper-maven-plugin` `add-source` at `generate-sources` adding
+  `src/main/java` and `${project.build}/generated-source/jaxb`.
+- `jacoco-maven-plugin` 0.8.12 `prepare-agent` + `report`; surefire 3.5.1 picks
+  the agent up via `${jacoco.agent}`.
 
-### Plugin Layer
+### Plugin goals (the consumer-facing contract)
 
-| Class | Type | Purpose |
-|-------|------|---------|
-| `MergeSchemaModelsMojo` | Maven Mojo | Main entry point — orchestrates model loading, YAML parsing, EOL execution, and model saving |
-| `AbstractEpsilonMojo` | Abstract Mojo | Base class providing Maven component injection (`MavenProject`, `RepositorySystem`, `RepositorySystemSession`, `RemoteRepository` list) |
+| Goal | Default phase | Required parameters |
+|---|---|---|
+| `merge-schema` | `generate-resources` | `schemaModelFile`, `targetModelFile`, `mergeModelFile` |
+| `help` | — | (generated by `maven-plugin-plugin:helpmojo`) |
 
-### Model Layer (YAML Descriptor POJOs)
+All three `merge-schema` parameters are `readonly` `File`s, each also settable
+as the user property of the same name (`-DschemaModelFile=…`). `targetModelFile`
+is both input and output — the goal writes the merged model back over it with
+`OPTION_DECLARE_XML`, UTF-8, `OPTION_KEEP_DEFAULT_CONTENT`.
 
-| Class | Type | Purpose |
-|-------|------|---------|
-| `MergeModel` | Lombok POJO | Root of the YAML merge descriptor; contains `name`, `permission`, and a collection of `Entity` objects. Has a static `loadYamlURL()` factory method using Jackson YAML |
-| `Entity` | Lombok POJO | Represents an entity to merge; has `name` and a collection of `Feature` objects |
-| `Feature` | Lombok POJO | Represents a feature (attribute or relation) to merge; has `name` |
+`mergeModelFile` is a YAML descriptor deserialised by Jackson into `MergeModel`
+(`name`, `permission`, `entities[]` → `Entity{name, features[]}` →
+`Feature{name}`). See `README.md` for the descriptor format and a usage example.
 
-### Infrastructure Layer
+Inherited from `AbstractEpsilonMojo`: `RepositorySystem`,
+`RepositorySystemSession`, and `${project.remoteProjectRepositories}` are
+injected and the latter two are `required` — the goal cannot run outside a
+resolvable Maven session, because model URIs may use the `mvn://group:artifact:version`
+scheme resolved by `MavenURIHandler` through Eclipse Aether.
 
-| Class | Type | Purpose |
-|-------|------|---------|
-| `MavenLog` | Logger adapter | Implements SLF4J `Logger` interface by delegating to Maven's `Log` API. Used by Epsilon runtime |
-| `MavenURIHandler` | EMF URI handler | Resolves `mvn://` URIs to Maven artifacts via Eclipse Aether, then delegates file I/O to NIO filesystem |
+Eclipse M2E is told to ignore this goal via
+`src/main/resources/META-INF/m2e/lifecycle-mapping-metadata.xml`.
 
-### Transformation Layer
+## Build commands
 
-| File | Type | Purpose |
-|------|------|---------|
-| `merge.eol` | Epsilon EOL script | Contains the actual merge logic in three phases: entity creation, feature copying, and two-way relation partner wiring |
-
-## Technology Stack
-
-### Core Technologies
-- **Java 21** — compilation source and target
-- **Eclipse EMF** (`org.eclipse.emf.ecore.xmi`) — model loading, saving, and manipulation
-- **Epsilon** (`epsilon-runtime-execution`, `epsilon-runtime-utils`) — EOL script execution engine
-- **JUDO Meta ESM** (`hu.blackbelt.judo.meta.esm.osgi`) — ESM metamodel providing `EntityType`, `DataMember`, `RelationFeature`, `EnumerationType`, etc.
-- **Jackson** (`jackson-databind`, `jackson-dataformat-yaml`) — YAML merge descriptor deserialization
-- **Lombok** — code generation for POJOs (`@Builder`, `@Getter`, `@Setter`, etc.)
-- **Maven Plugin API** / **Maven Plugin Annotations** — plugin development framework
-- **Eclipse Aether** — Maven artifact resolution for `mvn://` URI scheme
-
-### Build & Quality
-- **Maven Wrapper** (`mvnw`) — reproducible builds without requiring Maven pre-installed
-- **flatten-maven-plugin** — CI-friendly versioning via `${revision}` property
-- **maven-surefire-plugin** 3.5.1 — test execution with JaCoCo agent
-- **JaCoCo** 0.8.12 — code coverage reporting
-- **Logback** 1.5.12 — test logging configuration
-- **sysout-over-slf4j** — redirects `System.out`/`System.err` to SLF4J during execution
-
-## Build Commands
+Use the bundled Maven wrapper (`./mvnw`), never a repo-root `mvn`.
 
 ```bash
 # Full build (compile, test, package, install)
@@ -120,58 +103,142 @@ This is a single-module project (no sub-modules). The codebase is organized into
 ./mvnw clean deploy -DdeployOnly=true
 ```
 
-### Maven Profiles
+### Maven profiles
 
 | Profile | Purpose |
-|---------|---------|
+|---|---|
 | `modules` | Active by default unless `-DskipModules=true` |
 | `sign-artifacts` | Signs artifacts using `sign-maven-plugin` for release publishing |
-| `release-central` | Deploys to Maven Central (OSSRH) via Nexus staging |
-| `release-judong` | Deploys to JUDO NG private Nexus repository |
-| `generate-github-asciidoc-diagrams` | Generates HTML documentation with PlantUML diagrams |
+| `release-central` | Deploys to Maven Central (OSSRH) via Nexus staging, `autoReleaseAfterClose` |
+| `release-judong` | Deploys to the JUDO NG private Nexus (`https://nexus.judo.technology/repository/maven-judong-snapshots/`) |
+| `generate-github-asciidoc-diagrams` | Generates HTML documentation with PlantUML diagrams from `./.github` |
 | `update-source-code-license` | Updates source file license headers (EPL-2.0) |
 
-## Key Configuration Files
+**Surefire JVM args:** tests run with `-Dfile.encoding=UTF-8` and `--add-opens`
+for `java.base/java.lang`, `java.base/java.util`, `java.base/java.time`
+(required by EMF/Epsilon reflection), `trimStackTrace=false`, and
+`logback.configurationFile=${maven.multiModuleProjectDirectory}/logback-test.xml`.
+There are currently **no tests** in this project.
 
-| File | Purpose |
-|------|---------|
-| `pom.xml` | Maven build configuration, dependency management, plugin definitions |
-| `logback-test.xml` | Logback configuration for test execution (console appender, info level) |
-| `src/main/resources/script/merge.eol` | Core merge transformation logic in Epsilon Object Language |
-| `src/main/resources/META-INF/m2e/lifecycle-mapping-metadata.xml` | Eclipse M2E integration — tells Eclipse to ignore the `merge-schema` goal |
+## Technology stack
 
-## Development Environment
+- **Java 21** — compiler source and target.
+- **Eclipse EMF** (`org.eclipse.emf.ecore.xmi`) — model load/save/manipulate.
+- **Epsilon** (`epsilon-runtime-execution`, `epsilon-runtime-utils`) — EOL engine.
+- **JUDO Meta ESM** (`hu.blackbelt.judo.meta.esm.osgi`) — the ESM metamodel
+  supplying `EntityType`, `DataMember`, `RelationFeature`, `EnumerationType`.
+- **Jackson** (`jackson-databind`, `jackson-dataformat-yaml`) — merge descriptor.
+- **Lombok** — POJO generation (`@Builder`, `@Getter`, `@Setter`).
+- **Maven Plugin API / plugin-annotations** — plugin framework (`provided`).
+- **Eclipse Aether** — artifact resolution behind the `mvn://` URI scheme.
+- **sysout-over-slf4j** — `AbstractEpsilonMojo`'s static initialiser redirects
+  `System.out`/`System.err` to SLF4J so Epsilon's printing reaches the Maven log.
+- **Logback** 1.5.12 (test scope) — `logback-test.xml`, console appender, info.
 
-**Required:**
-- Java 21 JDK
-- Maven 3.8+ (or use the included `./mvnw` wrapper)
+## Development environment
 
-**IDE Support:**
-- VS Code settings provided in `.vscode/settings.json` (auto-format disabled, auto-build disabled)
-- Zed editor settings provided in `.zed/settings.json`
+**Required:** Java 21 JDK; Maven 3.8+ or the bundled `./mvnw`.
 
-**Surefire JVM Args:** Tests run with `--add-opens` flags for `java.base/java.lang`, `java.base/java.util`, and `java.base/java.time` (required by EMF/Epsilon reflection).
+**IDE support:** `.vscode/settings.json` (auto-format off, auto-build off) and
+`.zed/settings.json` are checked in.
 
-## Git Workflow
+**Licensing note:** the POM `<licenses>` block declares Apache-2.0 while the
+`update-source-code-license` profile stamps **EPL-2.0** headers and `LICENSE.txt`
+is EPL-2.0. Treat EPL-2.0 as the effective license and do not "fix" headers to
+match the POM without asking.
 
-- **Main Branch:** `develop`
-- **Versioning:** CI-friendly via `${revision}` property (default: `1.0.0-SNAPSHOT`), resolved by `flatten-maven-plugin`
-- **Branching:** GitFlow-based — `develop`, `feature/JNG-xxx`, `release/x.y.z`, `bugfix/JNG-xxx`, `support/JNG-xxx`, `master`
-- **Commit convention:** Every commit must reference a JIRA ticket (`JNG-xxx`)
-- **PRs:** Follow GitHub's standard forking model
+## Git workflow
 
-## Important Notes
+- **Main branch:** `develop`.
+- **Versioning:** CI-friendly `${revision}` property, resolved by
+  `flatten-maven-plugin`.
+- **Branching:** GitFlow — `develop`, `feature/JNG-xxx`, `release/x.y.z`,
+  `bugfix/JNG-xxx`, `support/JNG-xxx`, `master`.
+- **Commits:** every commit must reference a JIRA ticket (`JNG-xxx`).
+- **PRs:** standard GitHub forking model.
 
-1. The core merge logic lives in `src/main/resources/script/merge.eol` (Epsilon Object Language), not in Java. Modifying merge behavior requires editing this EOL script.
-2. The merge operates in three sequential phases: (1) entity creation with ID synchronization, (2) feature copying with type validation, (3) two-way relation partner wiring.
-3. The plugin only adds elements — it never deletes existing entities, features, or enumerations from the target model.
-4. All YAML descriptor POJOs use Lombok annotations (`@Builder`, `@Getter`, `@Setter`). The `lombok-maven-plugin` runs `delombok` during `generate-sources` for Javadoc generation.
-5. The `MavenURIHandler` enables loading EMF models from Maven artifact coordinates using `mvn://group:artifact:version` URI syntax.
-6. There are currently no tests in this project.
-7. The `MavenLog` adapter bridges Maven's logging API to SLF4J, which is required by the Epsilon runtime execution framework.
+## Code instructions
 
-## Related Documentation
+1. First think through the problem, read the codebase for relevant files.
+2. Before you make any major changes, check in with me and I will verify the plan.
+3. Please every step of the way just give me a high level explanation of what changes you made.
+4. Make every task and code change you do as simple as possible. We want to avoid making any massive or complex changes. Every change should impact as little code as possible. Everything is about simplicity.
+5. Maintain a documentation file that describes how the architecture of the app works inside and out.
+6. Never speculate about code you have not opened. If the user references a specific file, you MUST read the file before answering. Make sure to investigate and read relevant files BEFORE answering questions about the codebase. Never make any claims about code before investigating unless you are certain of the correct answer - give grounded and hallucination-free answers.
+7. For implementation use TDD (Test-Driven Development): write or update tests first to define the expected behaviour, verify they fail, then write the minimal implementation to make them pass.
+8. Use DRY (Don't Repeat Yourself): extract reusable logic into separate classes, utilities, or components. If the same pattern appears in multiple places, refactor it into a shared helper.
 
-- [README.md](README.md) — project overview, usage examples, merge descriptor format
-- [CONTRIBUTING.md](CONTRIBUTING.md) — development setup, submission guidelines
-- [.github/CIFLOW.md](.github/CIFLOW.md) — CI/CD pipeline documentation, branch strategy, version numbering
+## Related documentation
+
+- `README.md` — project overview, usage example, merge descriptor format.
+- `CONTRIBUTING.md` — development setup, submission guidelines.
+- `.github/CIFLOW.md` — CI/CD pipeline, branch strategy, version numbering.
+- Per-file detail lives in the directory `AGENTS.md` files under
+  `src/main/java/.../plugin/` and `src/main/java/.../plugin/execute/`.
+
+<!-- dox-doctrine -->
+## Documentation Update Protocol (WRITE discipline)
+
+Per-directory `AGENTS.md` files form a tree. Each directory `AGENTS.md` is the
+per-file record for the files in that directory. This module-root `AGENTS.md`
+holds doctrine + architecture pointers only — never a per-file index.
+
+**Keep the root lean.** This file loads into every agent turn — every byte costs
+tokens on every turn. A verbose root file buries the rules the model must follow
+(signal dilution) and measurably degrades adherence; a lean file keeps doctrine
+salient. Default assumption: your update does NOT belong in the root — route it
+by the table below.
+
+**Route every doc update by kind:**
+
+| Kind of update | Goes in |
+|---|---|
+| New file in a directory, or its per-file detail / change history | Nearest directory `AGENTS.md`. Add a `` | `<basename>` | <purpose> | `` row, path-alphabetical. |
+| Data flow, protocol, architecture rationale | `docs/architecture.md` or a `docs/<topic>.md` |
+| End-user / developer setup | `README.md` |
+| Cross-cutting rule every agent needs every turn (rare) | this module-root `AGENTS.md` |
+
+**Read before editing (chain walk).** Before editing a file, read the nearest
+`AGENTS.md` chain root→leaf so you know the file's recorded purpose, contracts,
+and change history. Do not edit blind.
+
+**Update after editing (closeout pass).** After changing a file, update its row
+in the nearest directory `AGENTS.md`: find the file's row, update its purpose in
+place; if absent, add it in path-alphabetical order. New directory → scaffold
+its `AGENTS.md`. One row per file. The purpose carries a one-line summary, key
+exported symbols, contracts/invariants, and `See change: <id>` history.
+
+**Row style (caveman).** Short declarative fragments. Drop articles. Subject →
+verb → object, present tense. One fact per row. Prefer concrete tokens (paths,
+symbols, env vars) over prose. Keep identifiers verbatim.
+
+**Size rule — split an over-large directory `AGENTS.md` file-based.** pi
+auto-injects a directory `AGENTS.md` on every turn when cwd sits at/below it, so
+an over-large directory `AGENTS.md` is not supported. Split it file-based: a row
+exceeding the length threshold promotes to a per-file `<File>.AGENTS.md`
+sidecar carrying that file's full detail (including every `See change:`). The
+sidecar is pull-only — its name is not `AGENTS.md`, so pi never auto-injects it
+— yet it stays search-indexed (`agents` doc_type). The directory `AGENTS.md`
+keeps a one-line summary plus a `→ see `<File>.AGENTS.md`` pointer. Rows within
+the threshold stay verbatim (lossless).
+
+## Finding docs (READ discipline)
+
+`kb_*` tools are faster and cheaper than raw search — they return a one-line
+purpose + key exports per file, not raw bytes. **This fires on the ACTION, not
+the intent** — before you `grep`/`rg` for a symbol, `cat`/read a file to learn
+what it does, or chase an import, the kb call goes first. It fires **even
+mid-task when you already know the file**; knowing the file does not exempt you.
+When your reflex is the left column, run the right column instead:
+
+| You're about to… | Do this FIRST instead |
+|---|---|
+| `grep -rn "SymbolName" src/` — find where a fn / type / const lives | `kb_search --doc-type agents "SymbolName"` — tree indexes key exports per file |
+| `grep -rn "feature\|topic" src/` — how does X work / where's X handled | `kb_search "feature topic"` |
+| `cat` / read a file just to learn its purpose before editing | `kb agents <path>` — one-line purpose + exports + change history |
+| chase imports / callers across files | `kb_neighbors <path\|heading>` |
+| read one doc section in full | `kb_get <path> <section>` |
+
+**Fall-through (explicit):** if the kb call returns nothing relevant, `rg` /
+source read is allowed — then add the missing directory `AGENTS.md` row per the
+WRITE discipline. kb does NOT replace grep; it goes first.
