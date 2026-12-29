@@ -57,7 +57,7 @@ What this POM contributes beyond a plain jar build:
   and javadoc `failOnError=false`.
 - `build-helper-maven-plugin` `add-source` at `generate-sources` adding
   `src/main/java` and `${project.build}/generated-source/jaxb`.
-- `jacoco-maven-plugin` 0.8.12 `prepare-agent` + `report`; surefire 3.5.1 picks
+- `jacoco-maven-plugin` 0.8.16 `prepare-agent` + `report`; surefire 3.5.1 picks
   the agent up via `${jacoco.agent}`.
 
 ### Plugin goals (the consumer-facing contract)
